@@ -15,6 +15,7 @@ use Modules\SalesOrder\Models\PrintLogAttribute;
 use Modules\SalesOrder\Models\SalesOrder;
 use Modules\SalesOrder\Models\SalesOrderItem;
 use Modules\SalesOrder\Support\BatchAttributeResolver;
+use Modules\SalesOrder\Support\PrintLogDateSync;
 use Modules\SalesOrder\Support\PrintSourceResolver;
 
 class BulkPrintSalesOrderLabelsAction
@@ -48,6 +49,7 @@ class BulkPrintSalesOrderLabelsAction
             $printedItems = 0;
             $reusedItems = 0;
             $sourceChanged = 0;
+            $datesChanged = 0;
             $appendedItems = 0;
             $skipped = [];
 
@@ -77,6 +79,7 @@ class BulkPrintSalesOrderLabelsAction
                 $total++;
                 $source = $sourceResolver->forBulkItem($item, $itemSources->get($item->id, []), $data);
                 $dates = $this->datesFor($item, $source, $data);
+                $batchCode = PrintLogDateSync::batchCodeFor($dates['mfg_date'], $dates['exp_date'], $data);
                 try {
                     $gate->assertPrintable($item->product, $source['product_batch_id'], $dates['mfg_date'], $dates['exp_date'], 'items');
                 } catch (ValidationException $e) {
@@ -93,6 +96,9 @@ class BulkPrintSalesOrderLabelsAction
                         if (PrintLog::sourceDiffers($reuse, $source)) {
                             PrintLog::updateSource($reuse, $source);
                             $sourceChanged++;
+                        }
+                        if (PrintLogDateSync::apply($reuse, $dates['mfg_date'], $dates['exp_date'], $batchCode, $printedBy) > 0) {
+                            $datesChanged++;
                         }
                         $reuse->each(fn (PrintLog $log) => $log->markReprinted($sessionId));
                         LabelPrintEvent::record($reuse, $sessionId, $printedBy, true);
@@ -122,7 +128,7 @@ class BulkPrintSalesOrderLabelsAction
                             'vendor_id'         => $source['vendor_id'],
                             'partner_product_id' => $source['partner_product_id'] ?? null,
                             'product_batch_id'  => $source['product_batch_id'],
-                            'batch_code'        => $data['batch_code'] ?? null,
+                            'batch_code'        => $batchCode,
                             'printed_by'        => $printedBy,
                             'status'            => PrintLogStatus::Active,
                         ]);
@@ -152,6 +158,7 @@ class BulkPrintSalesOrderLabelsAction
                 'printed' => $printedItems,
                 'reused'  => $reusedItems,
                 'source_changed' => $sourceChanged,
+                'dates_changed' => $datesChanged,
                 'appended' => $appendedItems,
                 'skipped'  => $skipped,
             ];

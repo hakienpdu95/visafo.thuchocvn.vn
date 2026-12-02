@@ -101,7 +101,8 @@ class PrintLabelController extends Controller
             'message'     => $result['reused']
                 ? "{$result['logs']->count()} tem trùng khối lượng/tem đã in — in lại đúng mã TXNG cũ, không tạo mã mới. "
                     . ($result['source_changed'] ? 'Đã cập nhật nguồn cung / lô mới cho các tem này. ' : '')
-                    . 'Sửa NSX / HSD: dùng "Sửa" ở Nhật ký TXNG; thay tem bị mất: "Hủy mã & Cấp lại".'
+                    . ($result['dates_changed'] ? 'Đã cập nhật NSX / HSD / mã lô mới cho các tem này. ' : '')
+                    . 'Thay tem bị mất: "Hủy mã & Cấp lại".'
                 : null,
             'toast'       => $result['reused'] ? null : match (true) {
                 $result['appended']    => "Đã tạo {$created} mã TXNG mới, các tem cũ giữ nguyên hiệu lực.",
@@ -265,6 +266,9 @@ class PrintLabelController extends Controller
                     : '')
                 . ($result['source_changed'] > 0
                     ? " Đã cập nhật nguồn cung / lô mới cho tem của {$result['source_changed']} mặt hàng (giữ nguyên mã TXNG)."
+                    : '')
+                . ($result['dates_changed'] > 0
+                    ? " Đã cập nhật NSX / HSD / mã lô mới cho tem của {$result['dates_changed']} mặt hàng (giữ nguyên mã TXNG)."
                     : '')
                 . ($result['appended'] > 0
                     ? " {$result['appended']} mặt hàng có khối lượng/tem mới hoặc tăng số tem nên đã tạo thêm mã TXNG mới (tem cũ giữ nguyên hiệu lực)."

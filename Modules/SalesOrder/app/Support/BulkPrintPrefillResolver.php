@@ -35,8 +35,11 @@ class BulkPrintPrefillResolver
         return $items->mapWithKeys(function (SalesOrderItem $item) use ($logs, $productsWithBatches, $customerSources) {
             $itemLogs = $logs->get($item->id, collect());
             $active = $itemLogs->where('status', PrintLogStatus::Active);
+            $latestActive = $active->first();
             $base = [
                 'printed'     => $active->count(),
+                'mfg_date'    => $latestActive?->mfg_date?->toDateString(),
+                'exp_date'    => $latestActive?->exp_date?->toDateString(),
                 'printed_groups' => collect(PrintLog::splitOf($active))
                     ->map(fn (int $qty, string $weight) => ['weight' => (float) $weight, 'qty' => $qty])->values()->all(),
                 'has_batches' => $item->product_id !== null && $productsWithBatches->has($item->product_id),

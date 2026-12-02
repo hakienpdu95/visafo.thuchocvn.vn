@@ -114,6 +114,7 @@ const groupNoteOf = (printed, groups, group) => {
     if (part.add === 0) return 'Mã cũ';
     return part.keep > 0 ? 'Dùng lại ' + part.keep + ' mã cũ, +' + part.add + ' mã mới' : '+' + part.add + ' mã mới';
 };
+const printedDatesOf = (pf) => ((pf?.printed ?? 0) > 0 && pf.exp_date ? { mfg: pf.mfg_date || '', exp: pf.exp_date } : null);
 const emitPrefill = (map) => window.dispatchEvent(new CustomEvent('sales-order-prefill', { detail: map }));
 const prefillOfGroups = (groups) => ({
     printed: groups.reduce((s, g) => s + groupQty(g), 0),
@@ -313,10 +314,12 @@ document.addEventListener('alpine:init', () => {
                     mfgPicker = window.initDatePicker('#fp-label-mfg', {
                         ...base,
                         onChange: (_s, dateStr) => { this.form.mfg = dateStr; this.recalcExp(); this.recalcBatchCode(); },
+                        onClose: (_s, dateStr) => { if (dateStr !== this.form.mfg) { this.form.mfg = dateStr; this.recalcExp(); this.recalcBatchCode(); } },
                     });
                     expPicker = window.initDatePicker('#fp-label-exp', {
                         ...base,
                         onChange: (_s, dateStr) => { this.form.exp = dateStr; this.recalcBatchCode(); },
+                        onClose: (_s, dateStr) => { if (dateStr !== this.form.exp) { this.form.exp = dateStr; this.recalcBatchCode(); } },
                     });
                 });
             },
@@ -591,7 +594,7 @@ document.addEventListener('alpine:init', () => {
                     if (!data.reused && this.item) {
                         emitPrefill({ [this.item.id]: prefillOfGroups(mergeSplitOf(this.printedGroups, this.form.groups)) });
                     }
-                    if (this.item) emitPrefill({ [this.item.id]: this.sourcePrefill() });
+                    if (this.item) emitPrefill({ [this.item.id]: { ...this.sourcePrefill(), mfg_date: this.form.mfg || null, exp_date: this.form.exp } });
 
                     if (data.toast) window.Toast?.success?.(data.toast, { duration: 6000 });
 
@@ -712,6 +715,16 @@ document.addEventListener('alpine:init', () => {
 
             get globalAppliedCount() {
                 return this.items.filter((row) => row.viaGlobal).length;
+            },
+
+            datesChanged(row) {
+                const p = row.printedDates;
+                if (!p || row.printed === 0 || row.requiresDates || !this.form.exp) return false;
+                return p.mfg !== (this.form.mfg || '') || p.exp !== this.form.exp;
+            },
+
+            datesEdited() {
+                this.items.forEach((row) => { if (this.datesChanged(row)) row.selected = true; });
             },
 
             sourceChanged(row) {
@@ -835,6 +848,7 @@ document.addEventListener('alpine:init', () => {
                     if (old && old.total === total && old.printed === (pfNow.printed ?? 0)
                         && splitKey(old.printedGroups) === splitKey(pfNow.printed_groups ?? [])) {
                         old.editing = false;
+                        old.printedDates = printedDatesOf(pfNow);
                         return old;
                     }
 
@@ -858,6 +872,8 @@ document.addEventListener('alpine:init', () => {
                         hasBatches: !!pf.has_batches,
                         printed: pf.printed ?? 0,
                         printedGroups: pf.printed_groups ?? [],
+                        printedDates: printedDatesOf(pf),
+                        requiresDates: !!r.requires_dates,
                         origin: pf.origin ?? null,
                         batchId: src.batchId || '',
                         batchText: src.batchText || '',
@@ -928,11 +944,13 @@ document.addEventListener('alpine:init', () => {
 
                     mfgPicker = window.initDatePicker('#bp-mfg', {
                         ...base,
-                        onChange: (_s, dateStr) => { this.form.mfg = dateStr; this.recalcExp(); this.recalcBatchCode(); },
+                        onChange: (_s, dateStr) => { this.form.mfg = dateStr; this.recalcExp(); this.recalcBatchCode(); this.datesEdited(); },
+                        onClose: (_s, dateStr) => { if (dateStr !== this.form.mfg) { this.form.mfg = dateStr; this.recalcExp(); this.recalcBatchCode(); this.datesEdited(); } },
                     });
                     expPicker = window.initDatePicker('#bp-exp', {
                         ...base,
-                        onChange: (_s, dateStr) => { this.form.exp = dateStr; this.recalcBatchCode(); },
+                        onChange: (_s, dateStr) => { this.form.exp = dateStr; this.recalcBatchCode(); this.datesEdited(); },
+                        onClose: (_s, dateStr) => { if (dateStr !== this.form.exp) { this.form.exp = dateStr; this.recalcBatchCode(); this.datesEdited(); } },
                     });
                 });
             },
@@ -1046,6 +1064,10 @@ document.addEventListener('alpine:init', () => {
                             row.printedGroups = mergeSplitOf(row.printedGroups, row.groups);
                             row.printed = row.printedGroups.reduce((s, g) => s + g.qty, 0);
                             changed[row.id] = { printed: row.printed, printed_groups: row.printedGroups };
+                        }
+                        if (!row.requiresDates) {
+                            row.printedDates = { mfg: this.form.mfg || '', exp: this.form.exp };
+                            changed[row.id] = { ...(changed[row.id] ?? {}), mfg_date: this.form.mfg || null, exp_date: this.form.exp };
                         }
                         row.printedSource = { batchId: row.batchId || '', vendorId: row.supplierManual ? '' : row.vendorId, partnerProductId: row.supplierManual || !row.vendorId ? '' : (row.partnerProductId || ''), supplierText: row.supplierManual ? row.supplierText.trim() : '' };
                         row.origin = 'history';

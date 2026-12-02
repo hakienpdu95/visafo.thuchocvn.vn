@@ -11,6 +11,7 @@ use Modules\SalesOrder\Models\LabelPrintEvent;
 use Modules\SalesOrder\Models\PrintLog;
 use Modules\SalesOrder\Models\PrintLogAttribute;
 use Modules\SalesOrder\Models\SalesOrderItem;
+use Modules\SalesOrder\Support\PrintLogDateSync;
 
 class PrintSalesOrderItemLabelAction
 {
@@ -41,10 +42,11 @@ class PrintSalesOrderItemLabelAction
                     if ($sourceChanged) {
                         PrintLog::updateSource($reuse, $data);
                     }
+                    $datesChanged = PrintLogDateSync::apply($reuse, $data['mfg_date'] ?? null, $data['exp_date'], $data['batch_code'] ?? null, $printedBy) > 0;
                     $reuse->each(fn (PrintLog $log) => $log->markReprinted($sessionId));
                     LabelPrintEvent::record($reuse, $sessionId, $printedBy, true);
 
-                    return ['session_id' => $sessionId, 'logs' => $reuse, 'reused' => true, 'source_changed' => $sourceChanged, 'appended' => false];
+                    return ['session_id' => $sessionId, 'logs' => $reuse, 'reused' => true, 'source_changed' => $sourceChanged, 'dates_changed' => $datesChanged, 'appended' => false];
                 }
                 $appended = true;
             }
@@ -85,7 +87,7 @@ class PrintSalesOrderItemLabelAction
 
             LabelPrintEvent::record($logs, $sessionId, $printedBy, false);
 
-            return ['session_id' => $sessionId, 'logs' => $logs, 'reused' => false, 'source_changed' => false, 'appended' => $appended];
+            return ['session_id' => $sessionId, 'logs' => $logs, 'reused' => false, 'source_changed' => false, 'dates_changed' => false, 'appended' => $appended];
         });
     }
 }
