@@ -163,6 +163,17 @@
     </div>
     <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
+
+<dialog id="productImageLightbox" class="modal" onclose="document.getElementById('productImageLightboxImg').removeAttribute('src')">
+    <div class="modal-box max-w-3xl p-2 bg-transparent shadow-none">
+        <form method="dialog" class="flex justify-end mb-2">
+            <button class="btn btn-sm btn-circle btn-ghost bg-base-100/80" aria-label="Đóng">✕</button>
+        </form>
+        <img id="productImageLightboxImg" alt="" class="w-full h-auto max-h-[80vh] object-contain rounded-lg bg-base-100">
+        <p id="productImageLightboxName" class="mt-2 text-center text-sm font-medium text-white drop-shadow"></p>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
 @endsection
 
 @push('styles')

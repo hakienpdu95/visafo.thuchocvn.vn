@@ -3,7 +3,9 @@
 namespace Modules\Product\Http\Resources;
 
 use Illuminate\Http\Request;
+use App\Services\Media\MediaUrlService;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Modules\Product\Models\Product;
 
 class ProductListResource extends JsonResource
 {
@@ -17,6 +19,8 @@ class ProductListResource extends JsonResource
             'id'      => $this->id,
             'sku'     => $this->sku,
             'name'    => $this->name,
+
+            ...$this->imageUrls(),
 
             'unit'            => $this->unit,
             'shelf_life_days' => $this->shelf_life_days,
@@ -40,6 +44,24 @@ class ProductListResource extends JsonResource
             'edit_url'   => route('backend.products.edit', $this->resource),
             'delete_url' => route('backend.products.destroy', $this->resource),
             'can_delete' => true,
+        ];
+    }
+
+    private function imageUrls(): array
+    {
+        $media = $this->getFirstMedia(Product::GALLERY_COLLECTION);
+
+        if (! $media) {
+            $url = $this->image_url ?: null;
+
+            return ['thumb_url' => $url, 'image_url' => $url];
+        }
+
+        $urls = app(MediaUrlService::class);
+
+        return [
+            'thumb_url' => $urls->url($media, 'thumb') ?: null,
+            'image_url' => $urls->url($media, 'medium') ?: null,
         ];
     }
 }

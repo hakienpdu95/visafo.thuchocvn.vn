@@ -19,7 +19,11 @@ class ListProductsHandler implements QueryHandlerInterface
         $sortField = in_array($query->sortField, self::SORTABLE, true) ? $query->sortField : 'created_at';
         $sortDir   = $query->sortDir === 'asc' ? 'asc' : 'desc';
 
-        $q = Product::query()->visibleTo()->with(['category', 'latestDocument.documentType']);
+        $q = Product::query()->visibleTo()->with([
+            'category',
+            'latestDocument.documentType',
+            'media' => fn ($m) => $m->where('collection_name', Product::GALLERY_COLLECTION),
+        ]);
 
         if ($query->search !== null && $query->search !== '') {
             $term = '%' . $query->search . '%';

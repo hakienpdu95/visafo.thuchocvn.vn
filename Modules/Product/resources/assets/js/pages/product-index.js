@@ -10,6 +10,33 @@ function esc(v) {
 function buildColumns(canDelete) {
     return [
         {
+            title: 'Ảnh', field: 'thumb_url', width: 72, hozAlign: 'center', vertAlign: 'middle',
+            headerSort: false, frozen: true, resizable: false,
+            formatter(cell) {
+                const d = cell.getRow().getData();
+                const img = d.thumb_url
+                    ? '<img src="' + esc(d.thumb_url) + '" alt="' + esc(d.name) + '" loading="lazy" decoding="async"'
+                        + ' class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()">'
+                    : '';
+                const clickable = d.image_url ? ' cursor-zoom-in hover:opacity-80 transition-opacity" data-action="preview' : '';
+                return '<div class="relative w-10 h-10 mx-auto rounded-lg overflow-hidden bg-base-200 border border-base-300' + clickable + '">'
+                    + '<svg class="absolute inset-0 m-auto w-5 h-5 text-base-content/25" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>'
+                    + img
+                    + '</div>';
+            },
+            cellClick(e, cell) {
+                if (!e.target.closest('[data-action="preview"]')) return;
+                const d = cell.getRow().getData();
+                const dialog = document.getElementById('productImageLightbox');
+                const imgEl  = document.getElementById('productImageLightboxImg');
+                if (!dialog || !imgEl || !d.image_url) return;
+                imgEl.src = d.image_url;
+                imgEl.alt = d.name || '';
+                document.getElementById('productImageLightboxName').textContent = d.name || '';
+                dialog.showModal();
+            },
+        },
+        {
             title: 'Sản phẩm', field: 'name', minWidth: 220, sorter: 'string', frozen: true,
             formatter(cell) {
                 const d = cell.getRow().getData();
